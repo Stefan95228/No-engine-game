@@ -40,4 +40,29 @@ public class Framebuffer
             Pixels[index] = color;
         }
     }
+
+    public void DrawLine(int x1, int y1, int x2, int y2, uint color)
+    {
+       int dx = x2 - x1;
+       int dy = y2 - y1;
+       int steps = Math.Max(Math.Abs(dx), Math.Abs(dy));
+       float xInc = dx / (float)steps;
+       float yInc = dy / (float)steps;
+       float x = x1;
+       float y = y1;
+           
+
+       if (steps == 0)
+       {
+           SetPixel(x1, y1, 0f, color);
+           return;
+       }
+
+       for (int i = 0; i < steps; i++)
+       {
+           SetPixel((int)MathF.Round(x), (int)Math.Round(y), 0f, color);
+           x += xInc;
+           y += yInc;
+       }
+    }
 }
