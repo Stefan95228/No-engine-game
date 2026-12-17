@@ -34,10 +34,17 @@ unsafe class Program
             { 0, 1 }, { 1, 2 }, { 2, 3 }, { 3, 0 }, { 4, 5 }, { 5, 6 }, { 6, 7 }, { 7, 4 }, { 0, 4 }, { 1, 5 },
             { 2, 6 }, { 3, 7 }
         };
+        int[,] triangles =
+        {
+            { 0, 1, 2 }, { 0, 2, 3 }, { 5, 4, 7 }, { 5, 7, 6 }, { 4, 0, 3 }, { 4, 3, 7 }, { 1, 5, 6 }, { 1, 6, 2 },
+            { 3, 2, 6 }, { 3, 6, 7 }, { 4, 5, 1 }, { 4, 1, 0 }
+        };
 
         int[] screenX = new int[8];
         int[] screenY = new int[8];
+        Vec3[] rotatedVerts = new Vec3[8];
         float angle = 0f;
+        Vec3 lightDir = new Vec3(0.4f, 0.7f, -0.6f).Normalize();
         
 
         while (running)
@@ -54,7 +61,6 @@ unsafe class Program
             }
 
             fb.Clear(Framebuffer.PackColor(18, 22, 36)); 
-            
             angle += dt;
 
             for (int i = 0; i < 8; i++)
@@ -62,18 +68,33 @@ unsafe class Program
                 Vec3 rotated = vertices[i].RotateY(angle).RotateX(angle * 0.5f);
 
                 float z = rotated.Z + 4f;
+                rotated.Z = z;
+                rotatedVerts[i] = rotated;
                 screenX[i] = (int)((rotated.X / z) * 320f + width / 2f);
                 screenY[i] = (int)((-rotated.Y / z) * 320f + height / 2f);
             }
 
             for (int i = 0; i < 12; i++)
             {
-                int a = edges[i, 0];
-                int b = edges[i, 1];
-                fb.DrawLine(screenX[a], screenY[a], screenX[b], screenY[b], Framebuffer.PackColor(255, 255, 255));
+
+                int i0 = triangles[i, 0];
+                int i1 = triangles[i, 1];
+                int i2 = triangles[i, 2];
+                Vec3 v0 = rotatedVerts[i0];
+                Vec3 v1 = rotatedVerts[i1];
+                Vec3 v2 = rotatedVerts[i2];
+                Vec3 normal = Vec3.Cross(v2 - v0, v1 - v0).Normalize();
+                float light = Math.Clamp(Vec3.Dot(normal, lightDir), 0.15f, 1.0f);
+                byte red = (byte)(70 * light);
+                byte green = (byte)(180 * light);
+                byte blue = (byte)(255 * light);
+                uint shadedColor = Framebuffer.PackColor(red, green, blue);
+                fb.FillTriangle(screenX[i0], screenY[i0], v0.Z, screenX[i1], screenY[i1], v1.Z, screenX[i2], screenY[i2], v2.Z, shadedColor);
             }
 
+            
 
+ 
 
             fixed (uint* p = fb.Pixels)
                 sdl.UpdateTexture(texture, null, p, width * sizeof(uint));

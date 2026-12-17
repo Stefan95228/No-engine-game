@@ -1,3 +1,5 @@
+using System.Xml;
+
 namespace Sierra3D;
 
 public class Framebuffer
@@ -13,6 +15,14 @@ public class Framebuffer
         Height = height;
         Pixels = new uint[width * height];
         Depthbuffer = new float[width * height];
+    }
+
+    public Framebuffer(int width, int height, uint[] pixels, float[] depthbuffer)
+    {
+        Width = width;
+        Height = height;
+        Pixels = pixels;
+        Depthbuffer = depthbuffer;
     }
 
     public static uint PackColor(byte r, byte g, byte b)
@@ -65,4 +75,51 @@ public class Framebuffer
            y += yInc;
        }
     }
+
+    public void FillTriangle(int x0, int y0, float z0, int x1, int y1, float z1, int x2, int y2, float z2, uint color)
+    {
+        int minX = Math.Max(0, Math.Min(x0, Math.Min(x1, x2)));
+        int maxX = Math.Min(Width - 1, Math.Max(x0, Math.Max(x1, x2)));
+        int minY = Math.Max(0, Math.Min(y0, Math.Min(y1, y2)));
+        int maxY = Math.Min(Height - 1, Math.Max(y0, Math.Max(y1, y2)));
+        float area = Edge(x0, y0, x1, y1, x2, y2);
+      
+        
+        if (Math.Abs(area) < 0.001f)
+        {
+            return;
+        }
+
+        for (int py = minY; py <= maxY; py++)
+        {
+            for (int px = minX; px <= maxX; px++)
+            {
+                float cx = px + 0.5f;
+                float cy = py + 0.5f;
+                float w0 = Edge(x1, y1, x2, y2, cx, cy);
+                float w1 = Edge(x2, y2, x0, y0, cx, cy);
+                float w2 = Edge(x0, y0, x1, y1, cx, cy);
+                
+                if ((w0 >= 0 && w1 >= 0 && w2 >= 0) || (w0 <= 0 && w1 <= 0 && w2 <= 0))
+                {
+                    w0 /= area;
+                    w1 /= area;
+                    w2 /= area;
+                    float depth = w0 * z0 + w1 * z1 + w2 * z2;
+                    SetPixel(px, py, depth, color);
+                }
+            }
+        }
+        
+
+
+    }
+
+    private static float Edge(float ax, float ay, float bx, float by, float px, float py)
+    {
+       
+        return ((px - ax) * (by - ay) - (py - ay) * (bx - ax));
+        
+    }
+    
 }
