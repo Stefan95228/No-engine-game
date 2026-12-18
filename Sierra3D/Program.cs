@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Security.Cryptography;
+using System.Collections.Generic;
 using Sierra3D;
 using Silk.NET.SDL;
 
@@ -26,6 +27,9 @@ unsafe class Program
 
 
         Mesh playerMesh = Mesh.CreateShip();
+        Mesh laserMesh = Mesh.CreateLaser();
+        List<Vec3> lasers = new List<Vec3>();
+        float fireCooldown = 0f;
         float shipX = 0f, shipY = -0.6f, shipZ = 5.5f;
         float shipRoll = 0f, shipPitch = 0f;
         var rng = new Random();
@@ -84,6 +88,35 @@ unsafe class Program
             {
                 moveY -= 1f;
             }
+
+            if (fireCooldown > 0f)
+            {
+                fireCooldown -= dt;
+            }
+
+            if (keys[(int)Scancode.ScancodeSpace] != 0 && fireCooldown <= 0f)
+            {
+                lasers.Add(new Vec3(shipX - 0.85f, shipY - 0.1f, shipZ + 1.0f));
+                lasers.Add(new Vec3(shipX + 0.85f, shipY - 0.1f, shipZ + 1.0f));
+                fireCooldown = 0.18f;
+            }
+
+            for (int i = lasers.Count - 1; i >= 0; i--)
+            {
+                Vec3 b = lasers[i];
+                b.Z += 45f * dt;
+                lasers[i] = b;
+                if (b.Z > 45f)
+                {
+                    lasers.RemoveAt(i);
+                    continue;
+                }
+                else
+                {
+                    DrawMesh(fb, laserMesh, b, new Vec3(0f, 0f, 0f), 80, 255, 120, lightDir, width, height);
+                }
+            }
+                
 
             shipX = Math.Clamp(shipX + moveX * 5.5f * dt, -3.2f, 3.2f);
             shipY = Math.Clamp(shipY + moveY * 4.0f * dt, -1.8f, 1.8f);
