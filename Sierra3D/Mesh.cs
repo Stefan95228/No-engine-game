@@ -1,0 +1,32 @@
+namespace Sierra3D;
+
+public class Mesh
+{
+    public Vec3[] Vertices;
+    public int[,] Triangles;
+
+    public Mesh(Vec3[] vertices, int[,] triangles)
+    {
+        Vertices = vertices;
+        Triangles = triangles;
+
+      
+    }
+    
+    public static Mesh CreateShip()
+    {
+        Vec3[] v =
+        {
+            new Vec3(0f, 0f, 1.5f), new Vec3(-1.4f, -0.15f, -0.8f), new Vec3(1.4f, -0.15f, -0.8f),
+            new Vec3(0f, 0.45f, -0.3f), new Vec3(0f, -0.25f, -0.6f), new Vec3(0f, 0.05f, -0.9f)
+        };
+
+        int[,] t =
+        {
+            { 0, 1, 3 }, { 0, 3, 2 }, { 0, 4, 1 }, { 0, 2, 4 }, { 1, 5, 3 }, { 3, 5, 2 }, { 4, 5, 1 }, { 2, 5, 4 }
+        };
+
+        return new Mesh(v, t);
+
+    }
+}

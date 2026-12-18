@@ -35,6 +35,16 @@ public struct Vec3
 
     }
 
+    public Vec3 RotateZ(float angle)
+    {
+        float cos = MathF.Cos(angle);
+        float sin = MathF.Sin(angle);
+
+        float newX = X * cos - Y * sin;
+        float newY = X * sin + Y * cos;
+        return new Vec3(newX, newY, Z);
+    }
+
     public static Vec3 operator -(Vec3 a, Vec3 b)
     {
         return new Vec3(a.X - b.X, a.Y - b.Y, a.Z - b.Z);

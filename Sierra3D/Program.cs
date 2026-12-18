@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Security.Cryptography;
 using Sierra3D;
 using Silk.NET.SDL;
 
@@ -23,29 +24,25 @@ unsafe class Program
         bool running = true;
         ulong lastTicks = sdl.GetTicks64();
 
-        Vec3[] vertices =
-        {
-            new Vec3(-1, -1, -1), new Vec3(1, -1, -1), new Vec3(1, 1, -1), new Vec3(-1, 1, -1), new Vec3(-1, -1, 1),
-            new Vec3(1, -1, 1), new Vec3(1, 1, 1), new Vec3(-1, 1, 1)
-        };
 
-        int[,] edges =
-        {
-            { 0, 1 }, { 1, 2 }, { 2, 3 }, { 3, 0 }, { 4, 5 }, { 5, 6 }, { 6, 7 }, { 7, 4 }, { 0, 4 }, { 1, 5 },
-            { 2, 6 }, { 3, 7 }
-        };
-        int[,] triangles =
-        {
-            { 0, 1, 2 }, { 0, 2, 3 }, { 5, 4, 7 }, { 5, 7, 6 }, { 4, 0, 3 }, { 4, 3, 7 }, { 1, 5, 6 }, { 1, 6, 2 },
-            { 3, 2, 6 }, { 3, 6, 7 }, { 4, 5, 1 }, { 4, 1, 0 }
-        };
+        Mesh playerMesh = Mesh.CreateShip();
+        float shipX = 0f, shipY = -0.6f, shipZ = 5.5f;
+        float shipRoll = 0f, shipPitch = 0f;
+        var rng = new Random();
+        Vec3[] stars = new Vec3[120];
 
-        int[] screenX = new int[8];
-        int[] screenY = new int[8];
-        Vec3[] rotatedVerts = new Vec3[8];
-        float angle = 0f;
+        for (int i = 0; i < 120; i++)
+        {
+            stars[i] = new Vec3((float)(rng.NextDouble() * 24.0 - 12.0),
+                (float)(rng.NextDouble() * 14.0 - 7.0), (float)(rng.NextDouble() * 29.0 + 1.0));
+        }
+
+       
+     
+       
+       
         Vec3 lightDir = new Vec3(0.4f, 0.7f, -0.6f).Normalize();
-        
+
 
         while (running)
         {
@@ -57,41 +54,59 @@ unsafe class Program
             while (sdl.PollEvent(&ev) != 0)
             {
                 if (ev.Type == (uint)EventType.Quit)
-                running = false;
+                    running = false;
             }
 
-            fb.Clear(Framebuffer.PackColor(18, 22, 36)); 
-            angle += dt;
+            fb.Clear(Framebuffer.PackColor(5, 8, 16));
 
-            for (int i = 0; i < 8; i++)
+            byte* keys = sdl.GetKeyboardState(null);
+
+            float moveX = 0f;
+            float moveY = 0f;
+
+            if (keys[(int)Scancode.ScancodeA] != 0 || keys[(int)Scancode.ScancodeLeft] != 0)
             {
-                Vec3 rotated = vertices[i].RotateY(angle).RotateX(angle * 0.5f);
-
-                float z = rotated.Z + 4f;
-                rotated.Z = z;
-                rotatedVerts[i] = rotated;
-                screenX[i] = (int)((rotated.X / z) * 320f + width / 2f);
-                screenY[i] = (int)((-rotated.Y / z) * 320f + height / 2f);
+                moveX -= 1f;
             }
 
-            for (int i = 0; i < 12; i++)
+            if (keys[(int)Scancode.ScancodeD] != 0 || keys[(int)Scancode.ScancodeRight] != 0)
             {
-
-                int i0 = triangles[i, 0];
-                int i1 = triangles[i, 1];
-                int i2 = triangles[i, 2];
-                Vec3 v0 = rotatedVerts[i0];
-                Vec3 v1 = rotatedVerts[i1];
-                Vec3 v2 = rotatedVerts[i2];
-                Vec3 normal = Vec3.Cross(v2 - v0, v1 - v0).Normalize();
-                float light = Math.Clamp(Vec3.Dot(normal, lightDir), 0.15f, 1.0f);
-                byte red = (byte)(70 * light);
-                byte green = (byte)(180 * light);
-                byte blue = (byte)(255 * light);
-                uint shadedColor = Framebuffer.PackColor(red, green, blue);
-                fb.FillTriangle(screenX[i0], screenY[i0], v0.Z, screenX[i1], screenY[i1], v1.Z, screenX[i2], screenY[i2], v2.Z, shadedColor);
+                moveX += 1f;
             }
 
+            if (keys[(int)Scancode.ScancodeW] != 0 || keys[(int)Scancode.ScancodeUp] != 0)
+            {
+                moveY += 1f;
+                
+            }
+
+            if (keys[(int)Scancode.ScancodeS] != 0 || keys[(int)Scancode.ScancodeDown] != 0)
+            {
+                moveY -= 1f;
+            }
+
+            shipX = Math.Clamp(shipX + moveX * 5.5f * dt, -3.2f, 3.2f);
+            shipY = Math.Clamp(shipY + moveY * 4.0f * dt, -1.8f, 1.8f);
+            shipPitch += (-moveY * 0.25f - shipPitch) * 10f * dt;
+            shipRoll += (-moveX * 0.5f - shipRoll) * 10f * dt;
+
+        DrawMesh(fb, playerMesh, new Vec3(shipX, shipY, shipZ), new Vec3(shipPitch, 0f, shipRoll), 90,190, 255, lightDir, width, height);
+
+            for (int i = 0; i < stars.Length; i++)
+            {
+                stars[i].Z -= 22f * dt;
+
+                if (stars[i].Z <= 0.3f)
+                {
+                    stars[i] = new Vec3((float)(rng.NextDouble() * 24.0 - 12.0), (float)(rng.NextDouble() * 14.0 - 7.0),  30f);
+                }
+
+                int sx = (int)((stars[i].X / stars[i].Z) * 320f + width / 2f);
+                int sy = (int)((-stars[i].Y / stars[i].Z) * 320f + height / 2f);
+
+                byte bright = (byte)Math.Clamp(255f - stars[i].Z * 7f, 60f, 255f);
+                fb.SetPixel(sx, sy, stars[i].Z, Framebuffer.PackColor(bright, bright, 255));
+            }
             
 
  
@@ -108,6 +123,52 @@ unsafe class Program
         sdl.DestroyRenderer(renderer);
         sdl.DestroyWindow(window);
         sdl.Quit();
+
+      
+    }
+    static void DrawMesh(Framebuffer fb, Mesh mesh, Vec3 pos, Vec3 rot, byte baseR, byte baseG, byte baseB,
+        Vec3 lightDir, int width, int height)
+    {
+        int vCount = mesh.Vertices.Length;
+        Vec3[] rotatedVerts = new Vec3[vCount];
+        int[] screenX = new int[vCount];
+        int[] screenY = new int[vCount];
+
+        for (int i = 0; i < vCount; i++)
+        {
+            Vec3 v = mesh.Vertices[i].RotateZ(rot.Z).RotateX(rot.X).RotateY(rot.Y);
+
+            v = new Vec3(v.X + pos.X, v.Y + pos.Y, v.Z + pos.Z);
+            if (v.Z <= 0.1f) v.Z = 0.1f;
+            rotatedVerts[i] = v;
+            screenX[i] = ((int)((v.X /v.Z) * 320f + width / 2f));
+            screenY[i] = ((int)((-v.Y /v.Z) * 320f + height / 2f));
+
+        }
+
+        for (int i = 0; i < mesh.Triangles.GetLength(0); i++)
+        {
+            int i0 = mesh.Triangles[i, 0];
+            int i1 = mesh.Triangles[i, 1];
+            int i2 = mesh.Triangles[i, 2];
+
+            
+            Vec3 v0 = rotatedVerts[i0];
+            Vec3 v1 = rotatedVerts[i1];
+            Vec3 v2 = rotatedVerts[i2];
+
+            Vec3 normal = Vec3.Cross(v2 - v0, v1 - v0).Normalize();
+            float light = Math.Clamp(Vec3.Dot(normal, lightDir), 0.18f, 1.0f);
+
+            byte BaseRed = (byte)(baseR * light);
+            byte BaseGreen = (byte)(baseG * light);
+            byte BaseBlue = (byte)(baseB * light);
+            uint shadedColor = Framebuffer.PackColor(BaseRed, BaseGreen, BaseBlue);
+            fb.FillTriangle(screenX[i0], screenY[i0], v0.Z, screenX[i1], screenY[i1], v1.Z, screenX[i2], screenY[i2], v2.Z, shadedColor );
+        }
+            
+            
+
     }
 }
 
