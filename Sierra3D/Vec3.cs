@@ -71,6 +71,14 @@ public struct Vec3
 
         return new Vec3(0, 0, 0);
     }
+
+    public static float Distance(Vec3 a, Vec3 b)
+    {
+        float dx = a.X - b.X;
+        float dy = a.Y - b.Y;
+        float dz = a.Z - b.Z;
+        return MathF.Sqrt(dx * dx + dy * dy + dz * dz);
+    }
 }
         
         

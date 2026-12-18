@@ -1,7 +1,9 @@
-﻿using System;
+﻿using Sierra3D;
+using System;
 using System.Security.Cryptography;
 using System.Collections.Generic;
-using Sierra3D;
+using System.ComponentModel.DataAnnotations.Schema;
+using System.Runtime.Versioning;
 using Silk.NET.SDL;
 
 unsafe class Program
@@ -14,7 +16,7 @@ unsafe class Program
         var sdl = Sdl.GetApi();
         sdl.Init(Sdl.InitVideo);
 
-        var window = sdl.CreateWindow("Sierra3D", Sdl.WindowposCentered, Sdl.WindowposCentered, width * 2, height * 2,
+        var window = sdl.CreateWindow("SpaceShooter 3D", Sdl.WindowposCentered, Sdl.WindowposCentered, width * 2, height * 2,
             (uint)WindowFlags.Shown);
 
         var renderer = sdl.CreateRenderer(window, -1, (uint)RendererFlags.Accelerated);
@@ -28,10 +30,13 @@ unsafe class Program
 
         Mesh playerMesh = Mesh.CreateShip();
         Mesh laserMesh = Mesh.CreateLaser();
+        Mesh asteroidMesh = Mesh.CreateAsteroids();
         List<Vec3> lasers = new List<Vec3>();
+        List <Asteroid> asteroids = new List<Asteroid>();
         float fireCooldown = 0f;
         float shipX = 0f, shipY = -0.6f, shipZ = 5.5f;
         float shipRoll = 0f, shipPitch = 0f;
+        float spawnTimer = 0f;
         var rng = new Random();
         Vec3[] stars = new Vec3[120];
 
@@ -46,6 +51,7 @@ unsafe class Program
        
        
         Vec3 lightDir = new Vec3(0.4f, 0.7f, -0.6f).Normalize();
+        int score = 0;
 
 
         while (running)
@@ -116,14 +122,54 @@ unsafe class Program
                     DrawMesh(fb, laserMesh, b, new Vec3(0f, 0f, 0f), 80, 255, 120, lightDir, width, height);
                 }
             }
+            
+            spawnTimer -= dt;
+            if (spawnTimer <= 0f)
+            {
+                asteroids.Add(new Asteroid(new Vec3((float)(rng.NextDouble() * 6.8f - 3.4f), (float)(rng.NextDouble() * 3.8f - 1.9f), 38f), new Vec3(0f, 0f, 0f), new Vec3((float)(rng.NextDouble() * 2.0 + 1.0),(float)(rng.NextDouble() * 2.0 + 1.0), 0f), 12f));
+                spawnTimer = 0.9f;
+            }   
+            
+            for (int i = asteroids.Count - 1; i >= 0; i--)
+            {
+                Asteroid a = asteroids[i];
+                a.Pos.Z -= a.Speed * dt;
+                a.Rot = new Vec3(a.Rot.X + a.RotSpeed.X * dt, a.Rot.Y + a.RotSpeed.Y * dt, a.Rot.Z + a.RotSpeed.Z * dt);
+                asteroids[i] = a;
+                if (a.Pos.Z < 1.0f)
+                {
+                    asteroids.RemoveAt(i);
+                    continue;
+                }
+                else
+                {
+                    DrawMesh(fb, asteroidMesh, a.Pos, a.Rot, 165, 150, 140, lightDir, width, height);
+                }
                 
+                for (int j = lasers.Count - 1; j >= 0; j--)
+                {
+                    if (Vec3.Distance(lasers[j], asteroids[i].Pos) < 1.25f)
+                    {
+                        lasers.RemoveAt(j);
+                        asteroids.RemoveAt(i);
+                        score += 100;
+                        sdl.SetWindowTitle(window, $"SpaceShooter 3D | Score: {score}");
+                        break;
+                    }
+                }
+            }
+
+           
+            
+              
+            
 
             shipX = Math.Clamp(shipX + moveX * 5.5f * dt, -3.2f, 3.2f);
             shipY = Math.Clamp(shipY + moveY * 4.0f * dt, -1.8f, 1.8f);
             shipPitch += (-moveY * 0.25f - shipPitch) * 10f * dt;
             shipRoll += (-moveX * 0.5f - shipRoll) * 10f * dt;
 
-        DrawMesh(fb, playerMesh, new Vec3(shipX, shipY, shipZ), new Vec3(shipPitch, 0f, shipRoll), 90,190, 255, lightDir, width, height);
+            DrawMesh(fb, playerMesh, new Vec3(shipX, shipY, shipZ), new Vec3(shipPitch, 0f, shipRoll), 90,190, 255, lightDir, width, height);
 
             for (int i = 0; i < stars.Length; i++)
             {

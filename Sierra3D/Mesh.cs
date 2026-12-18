@@ -46,4 +46,19 @@ public class Mesh
         };
         return new Mesh(v, t);
     }
+
+    public static Mesh CreateAsteroids()
+    {
+        Vec3[] v =
+        {
+            new Vec3(0f, 1.1f, 0f), new Vec3(0f, -1.0f, 0f), new Vec3(-1.0f, 0.1f, 0.2f), new Vec3(0.15f, -0.1f, 1.05f),
+            new Vec3(1.05f, 0.15f, -0.15f), new Vec3(-0.1f, -0.05f, -1.0f)
+        };
+        int[,] t = 
+        {
+            { 0, 3, 2 },  { 0, 4, 3 }, { 0, 5, 4 }, { 0, 2, 5 }, 
+            { 1, 2, 3 }, { 1, 3, 4 }, { 1, 4, 5 }, { 1, 5, 2 } 
+        };
+        return new Mesh(v, t);
+    }
 }
