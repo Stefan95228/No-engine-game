@@ -61,4 +61,19 @@ public class Mesh
         };
         return new Mesh(v, t);
     }
+
+    public static Mesh CreateEnemyShip()
+    {
+        Vec3[] v =
+        {
+            new Vec3(0f, 0f, -1.4f), new Vec3(-1.35f, 0.1f, 0.6f), new Vec3(1.35f, 0.1f, 0.6f),
+            new Vec3(0f, 0.4f, 0.3f), new Vec3(0f, -0.3f, 0.4f), new Vec3(0f, 0f, 0.9f)
+        };
+        int[,] t =
+        {
+            { 0, 3, 1 }, { 0, 2, 3 }, { 0, 1, 4 }, { 0, 4, 2 }, 
+            { 1, 3, 5 }, { 3, 2, 5 }, { 4, 1, 5 }, { 2, 4, 5 }
+        };
+        return new Mesh(v, t);
+    }
 }

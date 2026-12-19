@@ -115,6 +115,48 @@ public class Framebuffer
 
     }
 
+    public void DrawRect(int x, int y, int w, int h, uint color)
+    {
+       
+        for (int py = y; py < y + h; py++)
+        {
+            for (int px = x; px < x + w; px++)
+            {
+                if (px >= 0 && px < Width && py >= 0 && py < Height)
+                {
+                    Pixels[py * Width + px] = color;
+                }
+            }
+        }
+        
+    }
+    
+    static readonly string[] Font3x5 = {"111101101101111", "010110010010111","111001111100111", "111001111001111", "101101111001001", "111100111001111", "111100111101111", "111001001001001", "111101111101111", "111101111001111"};
+
+    public void DrawDigit(int digit, int x, int y, int scale, uint color)
+    {
+        for (int row = 0; row < 5; row++)
+        {
+            for (int col = 0; col < 3; col++)
+            {
+                if (Font3x5[digit][row * 3 + col] == '1')
+                {
+                    DrawRect(x + col * scale , y + row * scale, scale, scale, color);
+                }
+            }
+        }
+    }
+
+    public void DrawNumber(int number, int x, int y, int scale, uint color)
+    {
+        string s = number.ToString();
+        for (int i = 0; i < s.Length; i++)
+        {
+            int d = s[i] - '0';
+            DrawDigit(d, x + i * (4 * scale), y, scale, color);
+        }
+    }
+
     private static float Edge(float ax, float ay, float bx, float by, float px, float py)
     {
        
