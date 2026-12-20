@@ -76,4 +76,19 @@ public class Mesh
         };
         return new Mesh(v, t);
     }
+
+    public static Mesh CreatePowerUp()
+    {
+        Vec3[] v = 
+        {
+            new Vec3(0f, 0.55f, 0f), new Vec3(0f, -0.55f, 0f), new Vec3(0f, 0f, -0.55f), 
+            new Vec3(0.55f, 0f, 0f), new Vec3(0f, 0f, 0.55f), new Vec3(-0.55f, 0f, 0f)
+        };
+        int[,] t =
+        {
+            {0, 2, 3}, {0, 3, 4}, {0, 4, 5}, {0, 5, 2}, 
+            {1, 3, 2}, {1, 4, 3}, {1, 5, 4}, {1, 2, 5}
+        };
+        return new Mesh(v, t);
+    }
 }
