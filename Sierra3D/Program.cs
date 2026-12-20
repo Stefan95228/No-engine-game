@@ -15,6 +15,7 @@ unsafe class Program
         const int height = 360;
 
         var sdl = Sdl.GetApi();
+        Sound.Init(sdl);
         if (sdl.Init(Sdl.InitVideo) != 0)
             throw new InvalidOperationException($"SDL initialization failed: {sdl.GetErrorS()}");
 
@@ -60,6 +61,8 @@ unsafe class Program
         int bossHp = 0;
         int bossMaxHp = 25;
         int nextBossScore = 1500;
+        int bossCount = 0;
+        int bestScore = File.Exists("highscore.txt") && int.TryParse(File.ReadAllText("highscore.txt"), out int savedBest) ? savedBest : 0;
 
         bool started = false;
         bool gameOver = false;
@@ -168,7 +171,9 @@ unsafe class Program
                 }
             }
 
-            fb.DrawNumber(score, width - 130, 14, 3, Framebuffer.PackColor(255, 220, 80));
+            fb.DrawNumber(score, width - 160, 14, 3, Framebuffer.PackColor(255, 220, 80));
+            fb.DrawText("BEST", width - 240, 42, 2, Framebuffer.PackColor(180, 190, 220));
+            fb.DrawNumber(bestScore, width - 160, 42, 2, Framebuffer.PackColor(180, 190, 220));
 
 
             if (started && !gameOver)
@@ -204,6 +209,7 @@ unsafe class Program
 
                 if (keys[(int)Scancode.ScancodeSpace] != 0 && fireCooldown <= 0f)
                 {
+                    Sound.TonePlay(880f, 320f, 0.08f, 0.16f);
                     lasers.Add(new Vec3(shipX - 0.85f, shipY - 0.1f, shipZ + 1.0f));
                     lasers.Add(new Vec3(shipX + 0.85f, shipY - 0.1f, shipZ + 1.0f));
                     if (tripleTimer > 0f)
@@ -242,6 +248,7 @@ unsafe class Program
 
                         asteroids.RemoveAt(i);
                         shields--;
+                        Sound.TonePlay(160f, 40f, 0.26f, 0.28f, noise : true);
                         sdl.SetWindowTitle(window, $"SpaceShooter 3D | Score: {score} | Shields: {shields}");
                         if (shields <= 0)
                         {
@@ -278,6 +285,7 @@ unsafe class Program
                             lasers.RemoveAt(j);
                             asteroids.RemoveAt(i);
                             score += 100;
+                            Sound.TonePlay(160f, 40f, 0.26f, 0.28f, noise : true);
                             sdl.SetWindowTitle(window, $"SpaceShooter 3D | Score: {score} | Shields: {shields}");
                             break;
 
@@ -339,6 +347,7 @@ unsafe class Program
 
                         enemies.RemoveAt(i);
                         shields--;
+                        Sound.TonePlay(160f, 40f, 0.26f, 0.28f, noise : true);
                         if (shields <= 0)
                         {
                             gameOver = true;
@@ -361,6 +370,7 @@ unsafe class Program
                             hitEnemy.HitFlash = 0.1f;
                             if (hitEnemy.Hp > 0)
                             {
+                                Sound.TonePlay(260f, 140f, 0.06f, 0.20f);
                                 enemies[i] = hitEnemy;
                                 for (int p = 0; p < 6; p++)
                                 {
@@ -393,6 +403,7 @@ unsafe class Program
                                 lasers.RemoveAt(j);
                                 enemies.RemoveAt(i);
                                 score += 250;
+                                Sound.TonePlay(160f, 40f, 0.26f, 0.28f, noise : true);
                                 sdl.SetWindowTitle(window, $"SpaceShooter 3D | Score: {score} | Shields: {shields}");
                                 break;
                             }
@@ -466,6 +477,7 @@ unsafe class Program
                         if (p.Type == 0)
                         {
                             shields = Math.Min(3, shields + 1);
+                            Sound.TonePlay(520f, 1040f, 0.15f, 0.20f);
                             for (int r = 0; r < 11; r++)
                             {
                                 Vec3 Vel = new Vec3((float)(rng.NextDouble() * 12.0f - 6.0f),
@@ -499,8 +511,9 @@ unsafe class Program
 
                 if (!bossActive && score >= nextBossScore)
                 {
+                    bossCount++;
                     bossActive = true;
-                    bossMaxHp = 25 + (wave * 5);
+                    bossMaxHp = 25 + (bossCount * 10);
                     bossHp = bossMaxHp;
                     bossPos = new Vec3(0f, 0.6f, 36f);
                     bossFireTimer = 1.5f;
@@ -511,7 +524,7 @@ unsafe class Program
                 {
                     if (bossPos.Z <= 16f)
                     {
-                        bossPhase += 1.6f * dt;
+                        bossPhase += (1.6f + bossCount * 0.25f) * dt;
                         bossPos.X = MathF.Sin(bossPhase) * 2.3f;
                         bossFireTimer -= dt;
                         if (bossFireTimer <= 0f)
@@ -519,7 +532,13 @@ unsafe class Program
                             enemyLasers.Add(new Vec3(bossPos.X - 2.1f, bossPos.Y, bossPos.Z - 1.8f));
                             enemyLasers.Add(new Vec3(bossPos.X, bossPos.Y, bossPos.Z - 1.8f));
                             enemyLasers.Add(new Vec3(bossPos.X + 2.1f, bossPos.Y, bossPos.Z - 1.8f));
-                            bossFireTimer = 1.7f;
+                            if (bossCount >= 2)
+                            {
+                                enemyLasers.Add(new Vec3(bossPos.X- 1.05f, bossPos.Y, bossPos.Z - 1.8f));
+                        enemyLasers.Add(new Vec3(bossPos.X + 1.05f, bossPos.Y, bossPos.Z - 1.8f));
+                            }
+
+                            bossFireTimer = Math.Max(0.95f, 1.7f - bossCount * 0.15f);
                         }
 
                         for ( int j = lasers.Count - 1; j >= 0; j--)
@@ -528,8 +547,11 @@ unsafe class Program
                             {
                                bossHp--; 
                                bossHitFlash = 0.08f;
-                               
                                lasers.RemoveAt(j);
+                               if (bossHp > 0)
+                               {
+                                   Sound.TonePlay(260f, 140f, 0.06f, 0.20f);
+                               }
                                                        
                             }
                         }
@@ -544,6 +566,7 @@ unsafe class Program
                             } 
                             powerUps.Add(new PowerUp(bossPos, rng.Next(0, 2))); 
                             score += 1000;
+                            Sound.TonePlay(160f, 40f, 0.26f, 0.28f, noise : true);
                             nextBossScore = score + 2500;
                             bossActive = false;
                            
@@ -567,7 +590,16 @@ unsafe class Program
                     int filledW = (int)(barW * (bossHp / (float)bossMaxHp));
                     fb.DrawRect(width / 2 - barW / 2 - 3, 14, barW + 6, 16, Framebuffer.PackColor(40, 20, 45));
                     fb.DrawRect(width / 2 - barW / 2, 17, filledW, 10, Framebuffer.PackColor(255, 55, 95));
+                    
+                    shipX = Math.Clamp(shipX + moveX * 5.5f * dt, -2.5f, 2.5f);
+                    shipY = Math.Clamp(shipY + moveY * 4.0f * dt, -1.4f, 1.4f);
 
+                }
+
+                if (score > bestScore)
+                {
+                    bestScore = score;
+                    File.WriteAllText("highscore.txt", bestScore.ToString());
                 }
 
             }
@@ -592,12 +624,13 @@ unsafe class Program
                 {
                     score = 0;
                     shields = 3;
+                    nextBossScore = 1500;
+                    bossCount = 0;
                     shipX = 0f;
                     shipY = -0.6f;
                     tripleTimer = 0f;
                     invulnTimer = 0f;
                     bossActive = false;
-                    nextBossScore = 1500;
                     asteroids.Clear();
                     lasers.Clear();
                     particles.Clear();
@@ -609,15 +642,6 @@ unsafe class Program
                 }
                 
             }
-
-
-
-
-
-
-
-
-
 
             shipX = Math.Clamp(shipX + moveX * 5.5f * dt, -3.2f, 3.2f);
             shipY = Math.Clamp(shipY + moveY * 4.0f * dt, -1.8f, 1.8f);
@@ -656,6 +680,7 @@ unsafe class Program
         sdl.DestroyTexture(texture);
         sdl.DestroyRenderer(renderer);
         sdl.DestroyWindow(window);
+        Sound.Close();
         sdl.Quit();
 
 
