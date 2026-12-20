@@ -35,6 +35,7 @@ unsafe class Program
         Mesh asteroidMesh = Mesh.CreateAsteroids();
         Mesh enemyMesh = Mesh.CreateEnemyShip();
         Mesh powerUpMesh = Mesh.CreatePowerUp();
+        Mesh bossMesh = Mesh.CreateBoss();
         
         List<Vec3> lasers = new List<Vec3>();
         List<Vec3> enemyLasers = new List<Vec3>();
@@ -49,17 +50,26 @@ unsafe class Program
         float spawnTimer = 0f;
         float enemyTimer = 2.5f;
         float tripleTimer = 0f;
+        float bossPhase = 0f;
+        float bossFireTimer = 1.5f;
+        float bossHitFlash = 0f;
+        float invulnTimer = 0f;
 
         int score = 0;
         int shields = 3;
+        int bossHp = 0;
+        int bossMaxHp = 25;
+        int nextBossScore = 1500;
 
         bool started = false;
         bool gameOver = false;
+        bool bossActive = false;
 
         var rng = new Random();
 
         Vec3 lightDir = new Vec3(0.4f, 0.7f, -0.6f).Normalize();
         Vec3[] stars = new Vec3[120];
+        Vec3 bossPos = new Vec3(0f, 0.8f, 35f);
 
 
         for (int i = 0; i < 120; i++)
@@ -166,6 +176,11 @@ unsafe class Program
                 int wave = 1 + score / 1000;
                 float waveMult = 1f + (wave - 1) * 0.15f;
 
+                if (invulnTimer > 0f)
+                {
+                    invulnTimer -= dt;
+                }
+
                 if (keys[(int)Scancode.ScancodeA] != 0 || keys[(int)Scancode.ScancodeLeft] != 0)
                 {
                     moveX -= 1f;
@@ -199,7 +214,7 @@ unsafe class Program
                 }
 
                 spawnTimer -= dt;
-                if (spawnTimer <= 0f)
+                if (spawnTimer <= 0f && !bossActive)
                 {
                     asteroids.Add(new Asteroid(
                         new Vec3((float)(rng.NextDouble() * 6.8f - 3.4f), (float)(rng.NextDouble() * 3.8f - 1.9f), 38f),
@@ -273,7 +288,7 @@ unsafe class Program
                 }
 
                 enemyTimer -= dt;
-                if (enemyTimer <= 0f)
+                if (enemyTimer <= 0f && !bossActive)
                 {
                     float bx = (float)(rng.NextDouble() * 4.8f - 2.4f);
                     float ey = (float)(rng.NextDouble() * 2.8f - 1.4f);
@@ -412,7 +427,10 @@ unsafe class Program
 
                         enemyLasers.RemoveAt(i);
                         sdl.SetWindowTitle(window, $"SpaceShooter 3D | Score: {score} | Shields: {shields}");
-                        shields--;
+                        if (invulnTimer <= 0f)
+                        {
+                            shields--;
+                        }
                         if (shields <= 0)
                         {
                             gameOver = true;
@@ -448,6 +466,12 @@ unsafe class Program
                         if (p.Type == 0)
                         {
                             shields = Math.Min(3, shields + 1);
+                            for (int r = 0; r < 11; r++)
+                            {
+                                Vec3 Vel = new Vec3((float)(rng.NextDouble() * 12.0f - 6.0f),
+                                    (float)(rng.NextDouble() * 12.0f - 6.0f), (float)(rng.NextDouble() * 12.0f - 6.0f));
+                                particles.Add(new Particle(new Vec3(shipX, shipY, shipZ), Vel, 0.5f));
+                            } 
                         }
                         else if (p.Type == 1)
                         {
@@ -471,6 +495,79 @@ unsafe class Program
                     {
                         DrawMesh(fb, powerUpMesh, p.Pos, new Vec3(40.4f, p.RotY, 0f), 255, 215, 50, lightDir, width, height);
                     }
+                }
+
+                if (!bossActive && score >= nextBossScore)
+                {
+                    bossActive = true;
+                    bossMaxHp = 25 + (wave * 5);
+                    bossHp = bossMaxHp;
+                    bossPos = new Vec3(0f, 0.6f, 36f);
+                    bossFireTimer = 1.5f;
+                    nextBossScore = 2500;
+                }
+
+                if (bossActive)
+                {
+                    if (bossPos.Z <= 16f)
+                    {
+                        bossPhase += 1.6f * dt;
+                        bossPos.X = MathF.Sin(bossPhase) * 2.3f;
+                        bossFireTimer -= dt;
+                        if (bossFireTimer <= 0f)
+                        {
+                            enemyLasers.Add(new Vec3(bossPos.X - 2.1f, bossPos.Y, bossPos.Z - 1.8f));
+                            enemyLasers.Add(new Vec3(bossPos.X, bossPos.Y, bossPos.Z - 1.8f));
+                            enemyLasers.Add(new Vec3(bossPos.X + 2.1f, bossPos.Y, bossPos.Z - 1.8f));
+                            bossFireTimer = 1.7f;
+                        }
+
+                        for ( int j = lasers.Count - 1; j >= 0; j--)
+                        {
+                            if (Vec3.Distance(lasers[j], bossPos) < 2.1f)
+                            {
+                               bossHp--; 
+                               bossHitFlash = 0.08f;
+                               
+                               lasers.RemoveAt(j);
+                                                       
+                            }
+                        }
+                        if (bossHp <= 0)
+                        {
+                            for (int p = 0; p < 46; p++)
+                            {
+                                Vec3 Vel = new Vec3((float)(rng.NextDouble() * 12.0f - 6.0f),
+                                    (float)(rng.NextDouble() * 12.0f - 6.0f), (float)(rng.NextDouble() * 12.0f - 6.0f));
+                                particles.Add(new Particle(new Vec3(bossPos.X, bossPos.Y, bossPos.Z), Vel, 0.5f));
+                                
+                            } 
+                            powerUps.Add(new PowerUp(bossPos, rng.Next(0, 2))); 
+                            score += 1000;
+                            nextBossScore = score + 2500;
+                            bossActive = false;
+                           
+                        }
+                    }
+                    else
+                    {
+                        bossPos.Z -= 8f * dt;
+                    }
+                    byte br = bossHitFlash > 0f ? (byte)255 : (byte)220;
+                    byte bg = bossHitFlash > 0f ? (byte)255 : (byte)45;
+                    byte bb = bossHitFlash > 0f ? (byte)255 : (byte)130;
+
+                    if (bossHitFlash > 0f)
+                    {
+                        bossHitFlash -= dt;
+                        
+                    }
+                    DrawMesh(fb, bossMesh, bossPos, new Vec3(0f, 0f, MathF.Cos(bossPhase) * 0.25f), br, bg, bb, lightDir, width, height);
+                    int barW = 240;
+                    int filledW = (int)(barW * (bossHp / (float)bossMaxHp));
+                    fb.DrawRect(width / 2 - barW / 2 - 3, 14, barW + 6, 16, Framebuffer.PackColor(40, 20, 45));
+                    fb.DrawRect(width / 2 - barW / 2, 17, filledW, 10, Framebuffer.PackColor(255, 55, 95));
+
                 }
 
             }
@@ -498,6 +595,9 @@ unsafe class Program
                     shipX = 0f;
                     shipY = -0.6f;
                     tripleTimer = 0f;
+                    invulnTimer = 0f;
+                    bossActive = false;
+                    nextBossScore = 1500;
                     asteroids.Clear();
                     lasers.Clear();
                     particles.Clear();

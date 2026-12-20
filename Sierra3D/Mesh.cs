@@ -32,8 +32,8 @@ public class Mesh
 
     public static Mesh CreateLaser()
     {
-       ;
-        ;
+       
+        
 
         Vec3[] v = 
             { 
@@ -88,6 +88,22 @@ public class Mesh
         {
             {0, 2, 3}, {0, 3, 4}, {0, 4, 5}, {0, 5, 2}, 
             {1, 3, 2}, {1, 4, 3}, {1, 5, 4}, {1, 2, 5}
+        };
+        return new Mesh(v, t);
+    }
+
+    public static Mesh CreateBoss()
+    {
+        Vec3[] v =
+        {
+            new Vec3(0f, 0f, -1.6f), new Vec3(-2.2f, 0.1f, 0.2f), new Vec3(2.2f, 0.1f, 0.2f),
+            new Vec3(-2.6f, -0.2f, 1.2f), new Vec3(2.6f, -0.2f, 1.2f), new Vec3(0f, 0.75f, 0.4f),
+            new Vec3(0f, -0.55f, 0.5f), new Vec3(0f, 0.1f, 1.5f)
+        };
+        int[,] t =
+        {
+            { 0, 5, 1 }, { 0, 2, 5 }, { 0, 1, 6 }, { 0, 6, 2 }, { 1, 5, 3 }, { 5, 2, 4 }, { 6, 1, 3 }, { 2, 6, 4 },
+            { 3, 5, 7 }, { 5, 4, 7 }, { 6, 3, 7 }, { 4, 6, 7 }
         };
         return new Mesh(v, t);
     }
