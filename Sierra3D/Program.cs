@@ -50,7 +50,8 @@ unsafe class Program
         int score = 0;
         int shields = 3;
 
-        bool GameOver = false;
+        bool started = false;
+        bool gameOver = false;
 
         var rng = new Random();
 
@@ -128,16 +129,17 @@ unsafe class Program
                 {
                     continue;
                 }
+
                 int sx = (int)((pt.Pos.X / pt.Pos.Z) * 320f + width / 2f);
                 int sy = (int)((pt.Pos.Y / pt.Pos.Z) * 320f + height / 2f);
                 uint sparkColor = Framebuffer.PackColor(255, 190, 50);
 
                 fb.SetPixel(sx, sy, pt.Pos.Z, sparkColor);
-                fb.SetPixel(sx+1, sy, pt.Pos.Z, sparkColor);
-                fb.SetPixel(sx, sy+1, pt.Pos.Z, sparkColor);
-                fb.SetPixel(sx+1, sy+1, pt.Pos.Z, sparkColor);
+                fb.SetPixel(sx + 1, sy, pt.Pos.Z, sparkColor);
+                fb.SetPixel(sx, sy + 1, pt.Pos.Z, sparkColor);
+                fb.SetPixel(sx + 1, sy + 1, pt.Pos.Z, sparkColor);
             }
-            
+
             fb.DrawRect(14, 14, 106, 16, Framebuffer.PackColor(30, 40, 60));
             for (int s = 0; s < shields; s++)
             {
@@ -152,14 +154,15 @@ unsafe class Program
                     fb.DrawRect(17 + s * 34, 17, 30, 10, ShieldColor);
                 }
             }
-            fb.DrawNumber(score, width - 130, 14, 3, Framebuffer.PackColor(255, 220, 80));
-           
 
-            if (!GameOver)
+            fb.DrawNumber(score, width - 130, 14, 3, Framebuffer.PackColor(255, 220, 80));
+
+
+            if (started && !gameOver)
             {
                 int wave = 1 + score / 1000;
                 float waveMult = 1f + (wave - 1) * 0.15f;
-                
+
                 if (keys[(int)Scancode.ScancodeA] != 0 || keys[(int)Scancode.ScancodeLeft] != 0)
                 {
                     moveX -= 1f;
@@ -185,50 +188,58 @@ unsafe class Program
                 {
                     lasers.Add(new Vec3(shipX - 0.85f, shipY - 0.1f, shipZ + 1.0f));
                     lasers.Add(new Vec3(shipX + 0.85f, shipY - 0.1f, shipZ + 1.0f));
-                    fireCooldown = 0.40f;
+                    fireCooldown = 0.25f;
                 }
 
                 spawnTimer -= dt;
                 if (spawnTimer <= 0f)
                 {
-                    asteroids.Add(new Asteroid(new Vec3((float)(rng.NextDouble() * 6.8f - 3.4f), (float)(rng.NextDouble() * 3.8f - 1.9f), 38f), new Vec3(0f, 0f, 0f), new Vec3((float)(rng.NextDouble() * 2.0 + 1.0),(float)(rng.NextDouble() * 2.0 + 1.0), 0f), 12f * waveMult));
+                    asteroids.Add(new Asteroid(
+                        new Vec3((float)(rng.NextDouble() * 6.8f - 3.4f), (float)(rng.NextDouble() * 3.8f - 1.9f), 38f),
+                        new Vec3(0f, 0f, 0f),
+                        new Vec3((float)(rng.NextDouble() * 2.0 + 1.0), (float)(rng.NextDouble() * 2.0 + 1.0), 0f),
+                        12f * waveMult));
                     spawnTimer = Math.Max(0.38f, 0.9f / waveMult);
                 }
 
-                 for (int i = asteroids.Count - 1; i >= 0; i--)
+                for (int i = asteroids.Count - 1; i >= 0; i--)
                 {
                     Asteroid a = asteroids[i];
                     a.Pos.Z -= a.Speed * dt;
-                    a.Rot = new Vec3(a.Rot.X + a.RotSpeed.X * dt, a.Rot.Y + a.RotSpeed.Y * dt, a.Rot.Z + a.RotSpeed.Z * dt);
+                    a.Rot = new Vec3(a.Rot.X + a.RotSpeed.X * dt, a.Rot.Y + a.RotSpeed.Y * dt,
+                        a.Rot.Z + a.RotSpeed.Z * dt);
                     asteroids[i] = a;
                     if (Vec3.Distance(a.Pos, new Vec3(shipX, shipY, shipZ)) < 1.3f)
                     {
                         for (int p = 0; p < 15; p++)
                         {
                             Vec3 Vel = new Vec3((float)(rng.NextDouble() * 12.0f - 6.0f),
-                            (float)(rng.NextDouble() * 12.0f - 6.0f), (float)(rng.NextDouble() * 12.0f - 6.0f));
+                                (float)(rng.NextDouble() * 12.0f - 6.0f), (float)(rng.NextDouble() * 12.0f - 6.0f));
                             particles.Add(new Particle(new Vec3(shipX, shipY, shipZ), Vel, 0.5f));
                         }
+
                         asteroids.RemoveAt(i);
                         shields--;
                         sdl.SetWindowTitle(window, $"SpaceShooter 3D | Score: {score} | Shields: {shields}");
                         if (shields <= 0)
                         {
-                          GameOver = true;
-                          sdl.SetWindowTitle(window, $"GAME OVER! Score: {score} - Press R to restart");
+                            gameOver = true;
+                            sdl.SetWindowTitle(window, $"GAME OVER! Score: {score} - Press R to restart");
                         }
+
                         continue;
                     }
+
                     if (a.Pos.Z < 1.0f)
                     {
-                    asteroids.RemoveAt(i);
-                    continue;
+                        asteroids.RemoveAt(i);
+                        continue;
                     }
                     else
                     {
-                    DrawMesh(fb, asteroidMesh, a.Pos, a.Rot, 165, 150, 140, lightDir, width, height);
+                        DrawMesh(fb, asteroidMesh, a.Pos, a.Rot, 165, 150, 140, lightDir, width, height);
                     }
-                        
+
 
                     for (int j = lasers.Count - 1; j >= 0; j--)
                     {
@@ -237,10 +248,11 @@ unsafe class Program
                             for (int p = 0; p < 12; p++)
                             {
                                 Vec3 Vel = new Vec3((float)(rng.NextDouble() * 12.0f - 6.0f),
-                                (float)(rng.NextDouble() * 12.0f - 6.0f), (float)(rng.NextDouble() * 12.0f - 6.0f));
+                                    (float)(rng.NextDouble() * 12.0f - 6.0f), (float)(rng.NextDouble() * 12.0f - 6.0f));
                                 float Life = 0.45f;
                                 particles.Add(new Particle(asteroids[i].Pos, Vel, Life));
                             }
+
                             lasers.RemoveAt(j);
                             asteroids.RemoveAt(i);
                             score += 100;
@@ -252,25 +264,29 @@ unsafe class Program
 
 
                 }
-                 
+
                 enemyTimer -= dt;
                 if (enemyTimer <= 0f)
                 {
                     float bx = (float)(rng.NextDouble() * 4.8f - 2.4f);
                     float ey = (float)(rng.NextDouble() * 2.8f - 1.4f);
-                    enemies.Add(new Enemy(new Vec3(bx, ey, 40f), bx, (float)(rng.NextDouble() * 6.28f), 14f * waveMult, 3));
+                    enemies.Add(new Enemy(new Vec3(bx, ey, 40f), bx, (float)(rng.NextDouble() * 6.28f), 14f * waveMult,
+                        3));
                     enemyTimer = Math.Max(1.0f, 2.4f / waveMult);
                 }
-                fb.DrawNumber(wave, 14, 36, 2, Framebuffer.PackColor(90, 210, 255));
+
+                fb.DrawNumber(wave, 56, 36, 2, Framebuffer.PackColor(90, 210, 255));
+                fb.DrawText("WAVE", 14, 36, 2, Framebuffer.PackColor(90, 210, 255));
 
                 for (int i = enemies.Count - 1; i >= 0; i--)
                 {
-                    
+
                     Enemy e = enemies[i];
                     if (e.HitFlash > 0f)
                     {
                         e.HitFlash -= dt;
                     }
+
                     e.Pos.Z -= e.Speed * dt;
                     e.Phase += 3.2f * dt;
                     e.Pos.X = e.BaseX + MathF.Sin(e.Phase) * 1.4f;
@@ -281,6 +297,7 @@ unsafe class Program
                         enemyLasers.Add(new Vec3(0.85f, e.Pos.Y, e.Pos.Z - 1.5f));
                         e.FireTimer = 1.6f;
                     }
+
                     enemies[i] = e;
 
                     if (e.Pos.Z < 1.0f)
@@ -293,15 +310,16 @@ unsafe class Program
                     {
                         for (int p = 0; p < 15; p++)
                         {
-                            Vec3 Vel = new Vec3((float)(rng.NextDouble() * 12.0f - 6.0f), 
+                            Vec3 Vel = new Vec3((float)(rng.NextDouble() * 12.0f - 6.0f),
                                 (float)(rng.NextDouble() * 12.0f - 6.0f), (float)(rng.NextDouble() * 12.0f - 6.0f));
                             particles.Add(new Particle(new Vec3(shipX, shipY, shipZ), Vel, 0.5f));
                         }
+
                         enemies.RemoveAt(i);
                         shields--;
                         if (shields <= 0)
                         {
-                            GameOver = true;
+                            gameOver = true;
                         }
 
                         continue;
@@ -310,7 +328,8 @@ unsafe class Program
                     byte er = e.HitFlash > 0f ? (byte)255 : (byte)255;
                     byte eg = e.HitFlash > 0f ? (byte)255 : (byte)65;
                     byte eb = e.HitFlash > 0f ? (byte)255 : (byte)85;
-                    DrawMesh(fb, enemyMesh, e.Pos, new Vec3(0f, 0f, MathF.Cos(e.Phase) * 0.45f), er, eg, eb, lightDir, width, height);
+                    DrawMesh(fb, enemyMesh, e.Pos, new Vec3(0f, 0f, MathF.Cos(e.Phase) * 0.45f), er, eg, eb, lightDir,
+                        width, height);
                     for (int j = lasers.Count - 1; j >= 0; j--)
                     {
                         if (Vec3.Distance(lasers[j], enemies[i].Pos) < 1.3f)
@@ -323,10 +342,13 @@ unsafe class Program
                                 enemies[i] = hitEnemy;
                                 for (int p = 0; p < 6; p++)
                                 {
-                                    Vec3 Vel = new Vec3((float)(rng.NextDouble() * 12.0f - 6.0f), 
-                                        (float)(rng.NextDouble() * 12.0f - 6.0f), (float)(rng.NextDouble() * 12.0f - 6.0f));
-                                    particles.Add(new Particle(new Vec3(hitEnemy.Pos.X, hitEnemy.Pos.Y, hitEnemy.Pos.Z), Vel, 0.5f));
+                                    Vec3 Vel = new Vec3((float)(rng.NextDouble() * 12.0f - 6.0f),
+                                        (float)(rng.NextDouble() * 12.0f - 6.0f),
+                                        (float)(rng.NextDouble() * 12.0f - 6.0f));
+                                    particles.Add(new Particle(new Vec3(hitEnemy.Pos.X, hitEnemy.Pos.Y, hitEnemy.Pos.Z),
+                                        Vel, 0.5f));
                                 }
+
                                 lasers.RemoveAt(j);
                                 break;
                             }
@@ -334,23 +356,26 @@ unsafe class Program
                             {
                                 for (int p = 0; p < 17; p++)
                                 {
-                                    Vec3 Vel = new Vec3((float)(rng.NextDouble() * 12.0f - 6.0f), 
-                                        (float)(rng.NextDouble() * 12.0f - 6.0f), (float)(rng.NextDouble() * 12.0f - 6.0f));
-                                    particles.Add(new Particle(new Vec3(hitEnemy.Pos.X, hitEnemy.Pos.Y, hitEnemy.Pos.Z), Vel, 0.5f));
+                                    Vec3 Vel = new Vec3((float)(rng.NextDouble() * 12.0f - 6.0f),
+                                        (float)(rng.NextDouble() * 12.0f - 6.0f),
+                                        (float)(rng.NextDouble() * 12.0f - 6.0f));
+                                    particles.Add(new Particle(new Vec3(hitEnemy.Pos.X, hitEnemy.Pos.Y, hitEnemy.Pos.Z),
+                                        Vel, 0.5f));
                                 }
+
                                 lasers.RemoveAt(j);
                                 enemies.RemoveAt(i);
                                 score += 250;
                                 sdl.SetWindowTitle(window, $"SpaceShooter 3D | Score: {score} | Shields: {shields}");
                                 break;
                             }
-                            
-                            
-                           
+
+
+
                         }
                     }
-                    
-                        
+
+
                 }
 
                 for (int i = enemyLasers.Count - 1; i >= 0; i--)
@@ -368,39 +393,61 @@ unsafe class Program
                     {
                         for (int p = 0; p < 13; p++)
                         {
-                            Vec3 Vel = new Vec3((float)(rng.NextDouble() * 12.0f - 6.0f), 
+                            Vec3 Vel = new Vec3((float)(rng.NextDouble() * 12.0f - 6.0f),
                                 (float)(rng.NextDouble() * 12.0f - 6.0f), (float)(rng.NextDouble() * 12.0f - 6.0f));
                             particles.Add(new Particle(new Vec3(shipX, shipY, shipZ), Vel, 0.5f));
                         }
+
                         enemyLasers.RemoveAt(i);
                         sdl.SetWindowTitle(window, $"SpaceShooter 3D | Score: {score} | Shields: {shields}");
                         shields--;
                         if (shields <= 0)
                         {
-                            GameOver = true;
-                            
+                            gameOver = true;
+
                         }
+
                         continue;
-                        
+
                     }
+
                     DrawMesh(fb, laserMesh, eb, new Vec3(0f, 0f, 0f), 255, 110, 30, lightDir, width, height);
                 }
-                
-                
+
+
             }
-            else if (keys[(int)Scancode.ScancodeR] != 0)
+            else if (!started)
             {
-                score = 0;
-                shields = 3;
-                shipX = 0f;
-                shipY = -0.6f;
-                asteroids.Clear();
-                lasers.Clear();
-                particles.Clear();
-                enemies.Clear();
-                enemyLasers.Clear();
-                sdl.SetWindowTitle(window, $"SpaceShooter 3D | Score: {score} | Shields: {shields}");
-                GameOver = false;
+                fb.DrawText("SPACESHOOTER 3D", width / 2 - 240, height / 2 - 50, 8,
+                    Framebuffer.PackColor(90, 220, 255));
+                fb.DrawText("PRESS WASD TO LAUNCH", width / 2 - 210, height / 2 + 20, 5,
+                    Framebuffer.PackColor(255, 220, 80));
+                if (keys[(int)Scancode.ScancodeW] != 0 || keys[(int)Scancode.ScancodeA] != 0 ||
+                    keys[(int)Scancode.ScancodeS] != 0 || keys[(int)Scancode.ScancodeD] != 0)
+                {
+                    started = true;
+                    fireCooldown = 0.25f;
+                }
+            }
+            else if (gameOver)
+            {
+                fb.DrawText("GAME OVER", width / 2 - 180, height / 2 - 55, 10, Framebuffer.PackColor(255, 60, 75));
+                fb.DrawText("PRESS R TO RESTART", width / 2 - 180, height / 2 + 20, 5, Framebuffer.PackColor(240, 240, 255));
+                if (keys[(int)Scancode.ScancodeR] != 0)
+                {
+                    score = 0;
+                    shields = 3;
+                    shipX = 0f;
+                    shipY = -0.6f;
+                    asteroids.Clear();
+                    lasers.Clear();
+                    particles.Clear();
+                    enemies.Clear();
+                    enemyLasers.Clear();
+                    sdl.SetWindowTitle(window, $"SpaceShooter 3D | Score: {score} | Shields: {shields}");
+                    gameOver = false;
+                }
+                
             }
 
 

@@ -1,3 +1,4 @@
+using System.ComponentModel.Design;
 using System.Xml;
 
 namespace Sierra3D;
@@ -156,6 +157,39 @@ public class Framebuffer
             DrawDigit(d, x + i * (4 * scale), y, scale, color);
         }
     }
+
+    private static string GetGlyph3x5(char c)
+    {
+        if (c >= '0' && c <= '9')
+            return Font3x5[c - '0'];
+        return char.ToUpperInvariant(c)
+            switch 
+            {
+                'A' => "010101111101101", 'C' => "111100100100111", 'D' => "110101101101110", 'E' => "111100111100111", 'G' => "111100101101111",
+                'H' => "101101111101101", 'I' => "111010010010111", 'L' =>"100100100100111", 'M' => "101111111101101", 'N' => "101111111111101",
+                'O' => "111101101101111", 'P' => "111101111100100", 'R' => "110101110101101", 'S' => "111100111001111", 'T' => "111010010010010",
+                'U' => "101101101101111", 'V' => "101101101101010", 'W' => "101101111111101", 'Y' => "101101010010010", _ => "000000000000000"
+            };
+    }
+
+    public void DrawText(string text, int x, int y, int scale, uint color)
+    {
+        for (int i = 0; i < text.Length; i++)
+        {
+            string glyph = GetGlyph3x5(text[i]);
+            for (int row = 0; row < 5; row++)
+            {
+                for (int col = 0; col < 3; col++)
+                {
+                    if (glyph[row * 3 + col] == '1')
+                    {
+                        DrawRect(x + i * (4 * scale) + col * scale, y + row * scale, scale, scale, color);
+                    }
+                }
+            }
+        }
+    }
+    
 
     private static float Edge(float ax, float ay, float bx, float by, float px, float py)
     {
