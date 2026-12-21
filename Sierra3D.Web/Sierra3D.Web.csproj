@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk.WebAssembly">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <RuntimeIdentifier>browser-wasm</RuntimeIdentifier>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../Sierra3D/Vec3.cs" />
+    <Compile Include="../Sierra3D/Mesh.cs" />
+    <Compile Include="../Sierra3D/Framebuffer.cs" />
+    <Compile Include="../Sierra3D/PowerUp.cs" />
+    <Compile Include="../Sierra3D/Enemy.cs" />
+    <Compile Include="../Sierra3D/Asteroid.cs" />
+    <Compile Include="../Sierra3D/Particle.cs" />
+  </ItemGroup>
+</Project>
