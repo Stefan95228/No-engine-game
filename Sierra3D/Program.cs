@@ -55,6 +55,7 @@ unsafe class Program
         float bossFireTimer = 1.5f;
         float bossHitFlash = 0f;
         float invulnTimer = 0f;
+        float shakeTimer = 0f;
 
         int score = 0;
         int shields = 3;
@@ -67,13 +68,14 @@ unsafe class Program
         bool started = false;
         bool gameOver = false;
         bool bossActive = false;
+        
 
         var rng = new Random();
 
         Vec3 lightDir = new Vec3(0.4f, 0.7f, -0.6f).Normalize();
         Vec3[] stars = new Vec3[120];
         Vec3 bossPos = new Vec3(0f, 0.8f, 35f);
-
+        
 
         for (int i = 0; i < 120; i++)
         {
@@ -84,6 +86,7 @@ unsafe class Program
 
         while (running)
         {
+           
             ulong now = sdl.GetTicks64();
             float dt = Math.Min((now - lastTicks) / 1000f, 0.05f);
             lastTicks = now;
@@ -96,6 +99,13 @@ unsafe class Program
             }
 
             fb.Clear(Framebuffer.PackColor(5, 8, 16));
+            if (shakeTimer > 0f)
+            {
+                shakeTimer -= dt;
+            }
+
+            int shakeX = shakeTimer > 0f ? rng.Next(-6, 7) : 0;
+            int shakeY = shakeTimer > 0f ? rng.Next(-6, 7) : 0;
 
             byte* keys = sdl.GetKeyboardState(null);
 
@@ -156,26 +166,6 @@ unsafe class Program
                 fb.SetPixel(sx + 1, sy + 1, pt.Pos.Z, sparkColor);
             }
 
-            fb.DrawRect(14, 14, 106, 16, Framebuffer.PackColor(30, 40, 60));
-            for (int s = 0; s < shields; s++)
-            {
-                if (shields > 1)
-                {
-                    uint ShieldColor = Framebuffer.PackColor(60, 240, 120);
-                    fb.DrawRect(17 + s * 34, 17, 30, 10, ShieldColor);
-                }
-                else if (shields == 1)
-                {
-                    uint ShieldColor = Framebuffer.PackColor(255, 60, 60);
-                    fb.DrawRect(17 + s * 34, 17, 30, 10, ShieldColor);
-                }
-            }
-
-            fb.DrawNumber(score, width - 160, 14, 3, Framebuffer.PackColor(255, 220, 80));
-            fb.DrawText("BEST", width - 240, 42, 2, Framebuffer.PackColor(180, 190, 220));
-            fb.DrawNumber(bestScore, width - 160, 42, 2, Framebuffer.PackColor(180, 190, 220));
-
-
             if (started && !gameOver)
             {
                 int wave = 1 + score / 1000;
@@ -185,6 +175,8 @@ unsafe class Program
                 {
                     invulnTimer -= dt;
                 }
+                
+                DrawMesh(fb, playerMesh, new Vec3(shipX, shipY, shipZ), new Vec3(shipPitch, 0f, shipRoll), 90,190, 255, lightDir, width, height,shakeX, shakeY);
 
                 if (keys[(int)Scancode.ScancodeA] != 0 || keys[(int)Scancode.ScancodeLeft] != 0)
                 {
@@ -205,6 +197,24 @@ unsafe class Program
                 if (keys[(int)Scancode.ScancodeS] != 0 || keys[(int)Scancode.ScancodeDown] != 0)
                 {
                     moveY -= 1f;
+                }
+                
+                fb.DrawNumber(score, width - 160, 14, 3, Framebuffer.PackColor(255, 220, 80));
+                fb.DrawText("BEST", width - 240, 42, 2, Framebuffer.PackColor(180, 190, 220));
+                fb.DrawNumber(bestScore, width - 160, 42, 2, Framebuffer.PackColor(180, 190, 220));
+                fb.DrawRect(14, 14, 106, 16, Framebuffer.PackColor(30, 40, 60));
+                for (int s = 0; s < shields; s++)
+                {
+                    if (shields > 1)
+                    {
+                        uint ShieldColor = Framebuffer.PackColor(60, 240, 120);
+                        fb.DrawRect(17 + s * 34, 17, 30, 10, ShieldColor);
+                    }
+                    else if (shields == 1)
+                    {
+                        uint ShieldColor = Framebuffer.PackColor(255, 60, 60);
+                        fb.DrawRect(17 + s * 34, 17, 30, 10, ShieldColor);
+                    }
                 }
 
                 if (keys[(int)Scancode.ScancodeSpace] != 0 && fireCooldown <= 0f)
@@ -248,12 +258,12 @@ unsafe class Program
 
                         asteroids.RemoveAt(i);
                         shields--;
+                        shakeTimer = 0.25f;
                         Sound.TonePlay(160f, 40f, 0.26f, 0.28f, noise : true);
-                        sdl.SetWindowTitle(window, $"SpaceShooter 3D | Score: {score} | Shields: {shields}");
                         if (shields <= 0)
                         {
                             gameOver = true;
-                            sdl.SetWindowTitle(window, $"GAME OVER! Score: {score} - Press R to restart");
+                            
                         }
 
                         continue;
@@ -286,7 +296,6 @@ unsafe class Program
                             asteroids.RemoveAt(i);
                             score += 100;
                             Sound.TonePlay(160f, 40f, 0.26f, 0.28f, noise : true);
-                            sdl.SetWindowTitle(window, $"SpaceShooter 3D | Score: {score} | Shields: {shields}");
                             break;
 
                         }
@@ -300,9 +309,24 @@ unsafe class Program
                 {
                     float bx = (float)(rng.NextDouble() * 4.8f - 2.4f);
                     float ey = (float)(rng.NextDouble() * 2.8f - 1.4f);
-                    enemies.Add(new Enemy(new Vec3(bx, ey, 40f), bx, (float)(rng.NextDouble() * 6.28f), 14f * waveMult,
-                        3));
-                    enemyTimer = Math.Max(1.0f, 2.4f / waveMult);
+                    Vec3 spawnPos = new Vec3(bx, ey, 40f);
+                    bool blocked = false;
+                    foreach (var a in asteroids)
+                    {
+                        if (Vec3.Distance(a.Pos, spawnPos) < 2.8f)
+                        {
+                            blocked = true;
+                            break;
+                        }
+                    }
+
+                    if (!blocked)
+                    {
+                        enemies.Add(new Enemy(new Vec3(bx, ey, 40f), bx, (float)(rng.NextDouble() * 6.28f), 14f * waveMult, 3));
+                        enemyTimer = Math.Max(1.0f, 2.4f / waveMult);
+                    }
+                    
+                   
                 }
 
                 fb.DrawNumber(wave, 56, 36, 2, Framebuffer.PackColor(90, 210, 255));
@@ -347,6 +371,7 @@ unsafe class Program
 
                         enemies.RemoveAt(i);
                         shields--;
+                        shakeTimer = 0.25f;
                         Sound.TonePlay(160f, 40f, 0.26f, 0.28f, noise : true);
                         if (shields <= 0)
                         {
@@ -404,7 +429,6 @@ unsafe class Program
                                 enemies.RemoveAt(i);
                                 score += 250;
                                 Sound.TonePlay(160f, 40f, 0.26f, 0.28f, noise : true);
-                                sdl.SetWindowTitle(window, $"SpaceShooter 3D | Score: {score} | Shields: {shields}");
                                 break;
                             }
 
@@ -437,10 +461,10 @@ unsafe class Program
                         }
 
                         enemyLasers.RemoveAt(i);
-                        sdl.SetWindowTitle(window, $"SpaceShooter 3D | Score: {score} | Shields: {shields}");
                         if (invulnTimer <= 0f)
                         {
                             shields--;
+                            shakeTimer = 0.25f;
                         }
                         if (shields <= 0)
                         {
@@ -458,6 +482,7 @@ unsafe class Program
                 if (tripleTimer > 0f)
                 {
                     tripleTimer -= dt;
+                    fb.DrawRect(14, 54, (int)(110 * (tripleTimer / 8.0f)), 6, Framebuffer.PackColor(255, 215, 50));
                 }
 
                 for (int i = powerUps.Count - 1; i >= 0; i--)
@@ -566,6 +591,7 @@ unsafe class Program
                             } 
                             powerUps.Add(new PowerUp(bossPos, rng.Next(0, 2))); 
                             score += 1000;
+                            shakeTimer = 0.45f;
                             Sound.TonePlay(160f, 40f, 0.26f, 0.28f, noise : true);
                             nextBossScore = score + 2500;
                             bossActive = false;
@@ -585,7 +611,7 @@ unsafe class Program
                         bossHitFlash -= dt;
                         
                     }
-                    DrawMesh(fb, bossMesh, bossPos, new Vec3(0f, 0f, MathF.Cos(bossPhase) * 0.25f), br, bg, bb, lightDir, width, height);
+                    DrawMesh(fb, bossMesh, bossPos, new Vec3(0f, 0f, MathF.Cos(bossPhase) * 0.25f), br, bg, bb, lightDir, width, height, shakeX, shakeY);
                     int barW = 240;
                     int filledW = (int)(barW * (bossHp / (float)bossMaxHp));
                     fb.DrawRect(width / 2 - barW / 2 - 3, 14, barW + 6, 16, Framebuffer.PackColor(40, 20, 45));
@@ -601,6 +627,8 @@ unsafe class Program
                     bestScore = score;
                     File.WriteAllText("highscore.txt", bestScore.ToString());
                 }
+
+                
 
             }
             else if (!started)
@@ -620,6 +648,8 @@ unsafe class Program
             {
                 fb.DrawText("GAME OVER", width / 2 - 180, height / 2 - 55, 10, Framebuffer.PackColor(255, 60, 75));
                 fb.DrawText("PRESS R TO RESTART", width / 2 - 180, height / 2 + 20, 5, Framebuffer.PackColor(240, 240, 255));
+                fb.DrawText("FINAL SCORE", width / 2 - 150, height / 2 + 65, 3, Framebuffer.PackColor(255, 220, 80));
+                fb.DrawNumber(score, width / 2 + 10, height / 2 + 65, 3, Framebuffer.PackColor(255, 220, 80));
                 if (keys[(int)Scancode.ScancodeR] != 0)
                 {
                     score = 0;
@@ -630,6 +660,7 @@ unsafe class Program
                     shipY = -0.6f;
                     tripleTimer = 0f;
                     invulnTimer = 0f;
+                    shakeTimer = 0f;
                     bossActive = false;
                     asteroids.Clear();
                     lasers.Clear();
@@ -637,7 +668,6 @@ unsafe class Program
                     enemies.Clear();
                     enemyLasers.Clear();
                     powerUps.Clear();
-                    sdl.SetWindowTitle(window, $"SpaceShooter 3D | Score: {score} | Shields: {shields}");
                     gameOver = false;
                 }
                 
@@ -648,7 +678,7 @@ unsafe class Program
             shipPitch += (-moveY * 0.25f - shipPitch) * 10f * dt;
             shipRoll += (-moveX * 0.5f - shipRoll) * 10f * dt;
 
-            DrawMesh(fb, playerMesh, new Vec3(shipX, shipY, shipZ), new Vec3(shipPitch, 0f, shipRoll), 90,190, 255, lightDir, width, height);
+            
 
             for (int i = 0; i < stars.Length; i++)
             {
@@ -686,22 +716,23 @@ unsafe class Program
 
     }
     static void DrawMesh(Framebuffer fb, Mesh mesh, Vec3 pos, Vec3 rot, byte baseR, byte baseG, byte baseB,
-        Vec3 lightDir, int width, int height)
+        Vec3 lightDir, int width, int height, int ox = 0, int oy = 0)
     {
         int vCount = mesh.Vertices.Length;
         Vec3[] rotatedVerts = new Vec3[vCount];
         int[] screenX = new int[vCount];
         int[] screenY = new int[vCount];
+       
 
         for (int i = 0; i < vCount; i++)
         {
             Vec3 v = mesh.Vertices[i].RotateZ(rot.Z).RotateX(rot.X).RotateY(rot.Y);
 
             v = new Vec3(v.X + pos.X, v.Y + pos.Y, v.Z + pos.Z);
-            if (v.Z <= 0.1f) v.Z = 0.1f;
+            if (v.Z <= 0.1f) v.Z = 0.1f;    
             rotatedVerts[i] = v;
-            screenX[i] = ((int)((v.X /v.Z) * 320f + width / 2f));
-            screenY[i] = ((int)((-v.Y /v.Z) * 320f + height / 2f));
+            screenX[i] = (int)((v.X /v.Z) * 320f + width / 2f) + ox;
+            screenY[i] = (int)((-v.Y /v.Z) * 320f + height / 2f) + oy;
 
         }
 
